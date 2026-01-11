@@ -1,0 +1,195 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String   @unique
+  firstName String?
+  lastName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  watchlists  Watchlist[]
+  settings    UserSettings?
+  backtests   Backtest[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Prediction settings
+  predictionThreshold Float    @default(0.55)
+  
+  // Strategy parameters
+  transactionCost     Float    @default(0.001) // 0.1%
+  slippage            Float    @default(0.0005) // 0.05%
+  stopLoss            Float?   // Optional stop loss percentage
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("user_settings")
+}
+
+model Watchlist {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       WatchlistItem[]
+
+  @@map("watchlists")
+}
+
+model WatchlistItem {
+  id          String    @id @default(cuid())
+  watchlistId String
+  watchlist   Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  ticker      String
+  addedAt     DateTime  @default(now())
+
+  @@unique([watchlistId, ticker])
+  @@map("watchlist_items")
+}
+
+model Prediction {
+  id                String   @id @default(cuid())
+  ticker            String
+  predictionDate    DateTime
+  targetDate        DateTime // Next day we're predicting
+  
+  // Model predictions
+  probabilityUp     Float
+  probabilityDown   Float
+  predictedDirection String  // 'UP' or 'DOWN'
+  confidence        String   // 'LOW', 'MEDIUM', 'HIGH'
+  
+  // Model info
+  modelType         String   // 'logistic_regression' or 'gradient_boosting'
+  modelVersion      String
+  
+  // Features used (JSON)
+  features          String?
+  
+  createdAt         DateTime @default(now())
+
+  @@index([ticker, predictionDate])
+  @@map("predictions")
+}
+
+model FeatureImportance {
+  id            String   @id @default(cuid())
+  ticker        String
+  predictionDate DateTime
+  
+  // SHAP values for top features
+  featureName   String
+  importance    Float
+  shapValue     Float
+  
+  createdAt     DateTime @default(now())
+
+  @@index([ticker, predictionDate])
+  @@map("feature_importance")
+}
+
+model Backtest {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker          String
+  
+  // Backtest configuration
+  startDate       DateTime
+  endDate         DateTime
+  initialCapital  Float    @default(10000)
+  
+  // User settings at time of backtest
+  predictionThreshold Float
+  transactionCost     Float
+  slippage            Float
+  stopLoss            Float?
+  
+  // Results
+  finalCapital    Float
+  totalReturn     Float
+  cagr            Float
+  sharpeRatio     Float
+  maxDrawdown     Float
+  winRate         Float
+  totalTrades     Int
+  
+  // Equity curve (JSON array of {date, equity})
+  equityCurve     String
+  
+  // Model info
+  modelType       String
+  modelVersion    String
+  
+  createdAt       DateTime @default(now())
+
+  @@index([userId, ticker])
+  @@map("backtests")
+}
+
+model MarketData {
+  id        String   @id @default(cuid())
+  ticker    String
+  date      DateTime
+  
+  open      Float
+  high      Float
+  low       Float
+  close     Float
+  volume    BigInt
+  
+  createdAt DateTime @default(now())
+
+  @@unique([ticker, date])
+  @@index([ticker, date])
+  @@map("market_data")
+}
+
+model ModelMetrics {
+  id            String   @id @default(cuid())
+  modelType     String
+  modelVersion  String
+  ticker        String?  // Null means trained on multiple tickers
+  
+  // Training metadata
+  trainStartDate DateTime
+  trainEndDate   DateTime
+  
+  // Performance metrics
+  accuracy      Float
+  precision     Float
+  recall        Float
+  f1Score       Float
+  rocAuc        Float
+  
+  // Walk-forward validation results (JSON)
+  validationResults String?
+  
+  createdAt     DateTime @default(now())
+
+  @@index([modelType, modelVersion])
+  @@map("model_metrics")
+}

@@ -1,0 +1,24 @@
+{
+  "name": "stock-predictor",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:web\" \"npm run dev:ml\"",
+    "dev:web": "cd apps/web && npm run dev",
+    "dev:ml": "cd services/ml && uvicorn app.main:app --reload --port 8000",
+    "build": "cd apps/web && npm run build",
+    "test": "npm run test:web && npm run test:ml",
+    "test:web": "cd apps/web && npm test",
+    "test:ml": "cd services/ml && pytest",
+    "db:migrate": "cd apps/web && npx prisma migrate dev",
+    "db:generate": "cd apps/web && npx prisma generate",
+    "db:studio": "cd apps/web && npx prisma studio"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
